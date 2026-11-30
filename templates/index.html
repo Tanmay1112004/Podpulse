@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<meta name="description" content="PodPulse makes Kubernetes traffic, pod health, and resilience visible in real time.">
+<title>PodPulse | Kubernetes observability</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--surface:#11182b;--surface-2:#151e33;--ink:#f2f5fc;--muted:#91a0b9;--line:#25314a;--brand:#91a4ff;--brand-2:#6478f5;--green:#47d7a0;--red:#ff7185;--amber:#f6c76b;--radius:18px;--shadow:0 18px 50px #03071155}
+:root[data-theme=light]{color-scheme:light;--bg:#f2f5fb;--surface:#fff;--surface-2:#f7f8fc;--ink:#172238;--muted:#687790;--line:#dce3ef;--shadow:0 18px 50px #24345212}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 18% -10%,#202c55 0,transparent 36%),var(--bg);color:var(--ink);font:14px/1.55 Inter,"Segoe UI",system-ui,-apple-system,sans-serif}
+button,select{font:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.shell{width:min(1200px,100% - 40px);margin:0 auto;padding:26px 0 42px}
+.topbar{display:flex;align-items:center;gap:14px;margin-bottom:28px}
+.brand{display:flex;align-items:center;gap:11px}
+.brand-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#8597ff,#586cf0);box-shadow:0 8px 24px #6478f544}
+.brand-mark svg{width:24px;height:24px}
+.brand-name{font-size:1.04rem;font-weight:750;letter-spacing:-.03em}
+.brand-caption{color:var(--muted);font-size:.76rem}
+.top-spacer{flex:1}
+.status,.tag{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:#121a2c;color:#c5cee0;font-size:.77rem;white-space:nowrap}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 12px #47d7a088}
+.status.bad .status-dot{background:var(--red);box-shadow:0 0 12px #ff718588}
+.icon-button,.button{border:1px solid var(--line);border-radius:11px;background:var(--surface-2);color:var(--ink);padding:9px 13px;transition:background .18s,border-color .18s,transform .18s}
+.icon-button:hover,.button:hover{border-color:#52638a;background:#202b44}
+.button:active{transform:translateY(1px)}
+.button.primary{border-color:transparent;background:linear-gradient(135deg,#788bff,#5f72ef);color:#fff;font-weight:700;box-shadow:0 8px 20px #6578f533}
+.button.primary:hover{background:linear-gradient(135deg,#8999ff,#7081fa)}
+.button:disabled{opacity:.55;cursor:wait}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(270px,.7fr);gap:24px;align-items:center;position:relative;overflow:hidden;padding:32px;border:1px solid #354264;border-radius:24px;background:linear-gradient(115deg,#18223a 0%,#11192b 65%,#151d33 100%);box-shadow:var(--shadow);margin-bottom:20px}
+.hero:after{content:"";position:absolute;width:340px;height:340px;right:5%;top:-200px;border-radius:50%;background:#7386ff22;filter:blur(2px);pointer-events:none}
+.eyebrow{display:flex;align-items:center;gap:9px;color:#aab8ff;font-size:.76rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+.eyebrow:before{content:"";width:20px;height:1px;background:#91a4ff}
+h1{max-width:650px;margin:12px 0 10px;font-size:clamp(2rem,4vw,3.15rem);line-height:1.08;letter-spacing:-.055em}
+.hero-copy{max-width:590px;margin:0;color:#a8b4ca;font-size:.97rem}
+.hero-right{position:relative;z-index:1;justify-self:end;width:min(100%,360px);padding:18px;border:1px solid #33405c;border-radius:16px;background:#0e1526bb}
+.served-label{color:var(--muted);font-size:.75rem}
+.pod-line{display:flex;align-items:center;gap:12px;margin:7px 0}
+.pod-avatar{display:grid;place-items:center;flex:0 0 42px;height:42px;border:1px solid #6578ef66;border-radius:13px;background:#6578ef22;color:#b9c3ff;font-weight:800;font-family:ui-monospace,Consolas,monospace}
+.pod-name{overflow-wrap:anywhere;font:600 .94rem ui-monospace,Consolas,monospace}
+.pod-sub{color:var(--muted);font-size:.76rem}
+.hero-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tag{padding:5px 9px;background:#19233a;font-size:.72rem}
+.tag strong{color:#e0e6f4;font-weight:650}
+.section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:26px 2px 12px}
+.section-heading h2{margin:0;font-size:1rem;letter-spacing:-.02em}
+.section-heading p{margin:3px 0 0;color:var(--muted);font-size:.78rem}
+.overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.metric,.panel{border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(145deg,#131b2e,#101728);box-shadow:0 8px 24px #03071120}
+.metric{padding:17px}
+.metric-head{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:.76rem}
+.metric-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#7587ff18;color:#aab7ff;font-size:1rem}
+.metric-value{margin:12px 0 1px;font-size:1.55rem;font-weight:750;letter-spacing:-.05em}
+.metric-note{color:var(--muted);font-size:.73rem}
+.main-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(310px,.9fr);gap:14px}
+.panel{padding:20px}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}
+.panel-title{margin:0;font-size:.91rem;font-weight:700}
+.panel-subtitle{margin:3px 0 0;color:var(--muted);font-size:.74rem}
+.legend{color:var(--muted);font-size:.72rem}
+.dist{display:grid;gap:15px;min-height:112px;align-content:start}
+.dist-row{display:grid;grid-template-columns:minmax(80px,1.1fr) minmax(70px,2fr) auto;align-items:center;gap:12px}
+.dist-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cdd5e5;font: .75rem ui-monospace,Consolas,monospace}
+.track,.gauge-track{height:8px;overflow:hidden;border-radius:99px;background:#202a40}
+.track i,.gauge-track i{display:block;height:100%;border-radius:inherit;transition:width .35s ease}
+.dist-count{min-width:76px;text-align:right;color:var(--muted);font-size:.72rem;font-variant-numeric:tabular-nums}
+.empty{display:grid;place-items:center;min-height:108px;padding:10px;color:var(--muted);text-align:center;font-size:.82rem}
+.gauges{display:grid;gap:19px}
+.gauge-header{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px;color:#c6cfe0;font-size:.77rem}
+.gauge-header span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+.gauge-track{height:7px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:13px 10px;margin:20px 0 0;padding-top:17px;border-top:1px solid var(--line)}
+.kv div{min-width:0}
+.kv dt{color:var(--muted);font-size:.7rem}
+.kv dd{overflow:hidden;margin:3px 0 0;color:#dce3f0;text-overflow:ellipsis;white-space:nowrap;font:.77rem ui-monospace,Consolas,monospace}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:9px;align-items:center}
+.tools label{color:var(--muted);font-size:.75rem}
+.tools select{grid-column:1/-1;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#0e1526;color:var(--ink)}
+.tools .button{padding:9px 12px;font-size:.77rem}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.controls .button{font-size:.75rem}
+.activity{margin-top:14px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:.76rem}
+th,td{padding:11px 9px;border-bottom:1px solid #202a3e;text-align:left}
+th{color:var(--muted);font-weight:600}
+td{color:#cbd4e4}
+td.mono{font-family:ui-monospace,Consolas,monospace}
+.pod-cell{display:flex;align-items:center;gap:8px}
+.pod-swatch{width:8px;height:8px;border-radius:3px}
+.notice{min-height:20px;margin-top:10px;color:var(--muted);font-size:.74rem}
+.notice.error{color:var(--red)}
+.commands{display:grid;gap:9px}
+.command{display:grid;grid-template-columns:1fr auto;align-items:center;gap:9px}
+.command code{overflow:auto;padding:10px 12px;border:1px solid #202b42;border-radius:10px;background:#0d1424;color:#c5d0e5;font:.73rem ui-monospace,Consolas,monospace;white-space:nowrap}
+.command .button{padding:7px 10px;font-size:.72rem}
+.footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:20px 2px 0;color:var(--muted);font-size:.73rem}
+.links{display:flex;gap:15px;flex-wrap:wrap}
+a{color:#aab7ff;text-decoration:none}
+a:hover{text-decoration:underline}
+.toast{position:fixed;left:50%;bottom:22px;z-index:5;max-width:calc(100% - 32px);padding:11px 16px;border:1px solid #405072;border-radius:12px;background:#1a2540;color:var(--ink);box-shadow:var(--shadow);opacity:0;transform:translate(-50%,10px);transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+:root[data-theme=light] body{background:radial-gradient(ellipse at 18% -10%,#dce4ff 0,transparent 36%),var(--bg)}
+:root[data-theme=light] .status,:root[data-theme=light] .tag{background:#fff;color:#596780}
+:root[data-theme=light] .hero{border-color:#dbe2f1;background:linear-gradient(115deg,#fff 0%,#f3f5ff 100%)}
+:root[data-theme=light] .hero-copy,:root[data-theme=light] .pod-sub{color:#66748d}
+:root[data-theme=light] .hero-right{border-color:#e0e5f0;background:#ffffffc9}
+:root[data-theme=light] .hero-meta .tag strong{color:#26334a}
+:root[data-theme=light] .metric,:root[data-theme=light] .panel{background:linear-gradient(145deg,#fff,#fafbfe)}
+:root[data-theme=light] .track,:root[data-theme=light] .gauge-track{background:#e8edf5}
+:root[data-theme=light] .kv dd,:root[data-theme=light] td{color:#34425a}
+:root[data-theme=light] th,:root[data-theme=light] td{border-bottom-color:#e7ebf2}
+:root[data-theme=light] .tools select,:root[data-theme=light] .command code{border-color:#e1e6ef;background:#f7f9fc;color:#34425a}
+:root[data-theme=light] .button,:root[data-theme=light] .icon-button{background:#fff;color:var(--ink)}
+:root[data-theme=light] .button.primary{background:linear-gradient(135deg,#788bff,#5f72ef);color:#fff}
+:root[data-theme=light] .toast{border-color:#dce3ef;background:#fff;color:var(--ink)}
+@media(max-width:850px){.hero{grid-template-columns:1fr}.hero-right{justify-self:stretch;width:100%}.overview{grid-template-columns:repeat(2,minmax(0,1fr))}.main-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.shell{width:calc(100% - 24px);padding-top:16px}.topbar{gap:9px;margin-bottom:18px}.brand-caption{display:none}.topbar .tag{display:none}.hero{padding:23px 19px}.hero-right{padding:15px}.overview{gap:9px}.metric{padding:13px}.metric-value{font-size:1.35rem}.metric-head{font-size:.69rem}.panel{padding:16px}.section-heading{align-items:start;flex-direction:column;gap:4px}.tools{grid-template-columns:1fr 1fr}.tools label{grid-column:1/-1}.tools select{grid-column:1/-1}.tools .button{width:100%}.dist-row{grid-template-columns:minmax(70px,1fr) minmax(45px,1.5fr) auto;gap:8px}.dist-count{min-width:63px;font-size:.67rem}.hero h1{font-size:2.2rem}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 13h4l2.2-6 3.6 11 2.2-5H20" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div><div class="brand-name">PodPulse</div><div class="brand-caption">Kubernetes observability</div></div>
+    </div>
+    <span class="tag" id="version">v--</span>
+    <span class="tag" id="environment">connecting</span>
+    <span class="top-spacer"></span>
+    <span class="status" id="connection" role="status" aria-live="polite"><i class="status-dot"></i><span id="statusText">Connecting</span></span>
+    <button class="icon-button" id="theme" type="button" aria-label="Switch to light theme" title="Switch theme">☼</button>
+  </header>
+
+  <section class="hero" aria-labelledby="heroTitle">
+    <div>
+      <div class="eyebrow">Live cluster view</div>
+      <h1 id="heroTitle">See your cloud<br>in motion.</h1>
+      <p class="hero-copy">Follow each request from the load balancer to the pod that handled it. Explore replica distribution, runtime health, and self-healing as it happens.</p>
+    </div>
+    <div class="hero-right">
+      <div class="served-label">MOST RECENT RESPONSE · <span id="lastSeen">waiting for traffic</span></div>
+      <div class="pod-line"><div class="pod-avatar" id="podAvatar">--</div><div><div class="pod-name" id="pod">Waiting for pod</div><div class="pod-sub" id="podSub">Connecting to /api/info</div></div></div>
+      <div class="hero-meta"><span class="tag">Node <strong id="node">--</strong></span><span class="tag">Namespace <strong id="namespace">--</strong></span></div>
+    </div>
+  </section>
+
+  <div class="section-heading"><div><h2>At a glance</h2><p>Observed from this browser session</p></div></div>
+  <section class="overview" aria-label="Request summary">
+    <article class="metric"><div class="metric-head"><span>Requests observed</span><span class="metric-icon" aria-hidden="true">↗</span></div><div class="metric-value" id="totalRequests">0</div><div class="metric-note">Across this session</div></article>
+    <article class="metric"><div class="metric-head"><span>Average response</span><span class="metric-icon" aria-hidden="true">◷</span></div><div class="metric-value" id="avgLatency">--</div><div class="metric-note">Browser round-trip time</div></article>
+    <article class="metric"><div class="metric-head"><span>Healthy replicas seen</span><span class="metric-icon" aria-hidden="true">▦</span></div><div class="metric-value" id="replicaCount">0</div><div class="metric-note">Unique pods answering</div></article>
+    <article class="metric"><div class="metric-head"><span>Session uptime</span><span class="metric-icon" aria-hidden="true">⌁</span></div><div class="metric-value" id="uptime">--</div><div class="metric-note">Since dashboard opened</div></article>
+  </section>
+
+  <div class="section-heading"><div><h2>Cluster signals</h2><p>Traffic distribution and container resource usage</p></div><span class="legend" id="distributionHint">Send a traffic burst to discover replicas</span></div>
+  <section class="main-grid">
+    <article class="panel">
+      <div class="panel-head"><div><h3 class="panel-title">Traffic by pod</h3><p class="panel-subtitle">Responses observed per replica</p></div><span class="tag" id="trafficTotal">0 requests</span></div>
+      <div class="dist" id="distribution"><div class="empty">Run a traffic burst to see which replicas respond through your service.</div></div>
+    </article>
+    <article class="panel">
+      <div class="panel-head"><div><h3 class="panel-title">Pod health</h3><p class="panel-subtitle">Live stats from the responding container</p></div></div>
+      <div class="gauges">
+        <div><div class="gauge-header"><span>Memory usage</span><span id="memoryText">Waiting for stats</span></div><div class="gauge-track"><i id="memoryBar" style="width:0;background:var(--brand)"></i></div></div>
+        <div><div class="gauge-header"><span>System load · 1 min</span><span id="cpuText">Waiting for stats</span></div><div class="gauge-track"><i id="cpuBar" style="width:0;background:var(--green)"></i></div></div>
+      </div>
+      <dl class="kv"><div><dt>Pod IP</dt><dd id="podIp">--</dd></div><div><dt>Python</dt><dd id="python">--</dd></div><div><dt>Requests served</dt><dd id="served">--</dd></div><div><dt>Running in Kubernetes</dt><dd id="inKubernetes">--</dd></div></dl>
+    </article>
+  </section>
+
+  <div class="section-heading"><div><h2>Explore &amp; verify</h2><p>Generate traffic, inspect recent responses, or export session data</p></div></div>
+  <section class="main-grid">
+    <article class="panel">
+      <div class="panel-head"><div><h3 class="panel-title">Traffic generator</h3><p class="panel-subtitle">Send requests through your load-balanced service</p></div></div>
+      <div class="tools">
+        <label for="burstSize">Requests in this burst</label>
+        <select id="burstSize"><option value="10">10 requests</option><option value="30" selected>30 requests</option><option value="60">60 requests</option></select>
+        <button class="button primary" id="send" type="button">Run traffic burst</button>
+        <button class="button" id="auto" type="button" aria-pressed="false">Start live mode</button>
+        <button class="button" id="export" type="button">Export CSV</button>
+      </div>
+      <div class="controls"><button class="button" id="reset" type="button">Clear session data</button><button class="button" id="crash" type="button" title="Only works in Kubernetes. Stops this container so Kubernetes can restart it.">Test pod recovery</button></div>
+      <div class="notice" id="notice" role="status" aria-live="polite">Live mode checks the service every 3 seconds.</div>
+    </article>
+    <article class="panel">
+      <div class="panel-head"><div><h3 class="panel-title">Useful kubectl commands</h3><p class="panel-subtitle">Verify the same activity in your cluster</p></div></div>
+      <div class="commands">
+        <div class="command"><code>kubectl get pods -o wide</code><button class="button" data-copy="kubectl get pods -o wide" type="button">Copy</button></div>
+        <div class="command"><code>kubectl get svc podpulse-svc</code><button class="button" data-copy="kubectl get svc podpulse-svc" type="button">Copy</button></div>
+        <div class="command"><code>kubectl scale rs podpulse-rs --replicas=5</code><button class="button" data-copy="kubectl scale rs podpulse-rs --replicas=5" type="button">Copy</button></div>
+      </div>
+    </article>
+  </section>
+
+  <article class="panel activity">
+    <div class="panel-head"><div><h3 class="panel-title">Recent requests</h3><p class="panel-subtitle">Latest responses captured by your browser</p></div><span class="tag" id="activityCount">0 / 8</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Pod</th><th>Latency</th><th>Response time (UTC)</th></tr></thead><tbody id="requestLog"><tr><td colspan="3" class="empty">Your recent requests will appear here.</td></tr></tbody></table></div>
+  </article>
+
+  <footer class="footer"><span>PodPulse · A real-time Kubernetes learning dashboard</span><nav class="links" aria-label="Service endpoints"><a href="/health">Health</a><a href="/api/info">Pod info</a><a href="/api/stats">Stats</a><a href="/metrics">Prometheus metrics</a></nav></footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const $ = id => document.getElementById(id);
+const counts = new Map();
+const history = [];
+const requests = [];
+let timer = null;
+let sessionStarted = Date.now();
+let toastTimer;
+const color = name => {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  return `hsl(${hash} 72% 66%)`;
+};
+function toast(message) {
+  const element = $("toast");
+  element.textContent = message;
+  element.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => element.classList.remove("show"), 2400);
+}
+function setNotice(message, error = false) {
+  $("notice").textContent = message;
+  $("notice").classList.toggle("error", error);
+}
+function setConnection(healthy, message) {
+  $("connection").classList.toggle("bad", !healthy);
+  $("statusText").textContent = message || (healthy ? "Service online" : "Service unreachable");
+}
+function formatUptime(seconds) {
+  if (!Number.isFinite(seconds)) return "--";
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  return `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
+}
+function updateSummary() {
+  $("totalRequests").textContent = history.length.toLocaleString();
+  $("replicaCount").textContent = counts.size.toLocaleString();
+  $("trafficTotal").textContent = `${history.length} ${history.length === 1 ? "request" : "requests"}`;
+  $("activityCount").textContent = `${requests.length} / 8`;
+  const average = history.length ? Math.round(history.reduce((sum, item) => sum + item.latency, 0) / history.length) : null;
+  $("avgLatency").textContent = average == null ? "--" : `${average} ms`;
+}
+function updateDistribution() {
+  const entries = [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const root = $("distribution");
+  root.replaceChildren();
+  if (!entries.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "Run a traffic burst to see which replicas respond through your service.";
+    root.append(empty);
+    $("distributionHint").textContent = "Send a traffic burst to discover replicas";
+    return;
+  }
+  $("distributionHint").textContent = `${entries.length} unique ${entries.length === 1 ? "replica" : "replicas"} observed`;
+  for (const [name, count] of entries) {
+    const row = document.createElement("div");
+    row.className = "dist-row";
+    const podName = document.createElement("span");
+    podName.className = "dist-name";
+    podName.textContent = name;
+    podName.title = name;
+    const track = document.createElement("div");
+    track.className = "track";
+    const fill = document.createElement("i");
+    fill.style.width = `${Math.round(count / history.length * 100)}%`;
+    fill.style.background = color(name);
+    track.append(fill);
+    const value = document.createElement("span");
+    value.className = "dist-count";
+    value.textContent = `${count} · ${Math.round(count / history.length * 100)}%`;
+    row.append(podName, track, value);
+    root.append(row);
+  }
+}
+function updateLog() {
+  const root = $("requestLog");
+  root.replaceChildren();
+  if (!requests.length) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 3;
+    cell.className = "empty";
+    cell.textContent = "Your recent requests will appear here.";
+    row.append(cell);
+    root.append(row);
+    return;
+  }
+  for (const item of requests) {
+    const row = document.createElement("tr");
+    const podCell = document.createElement("td");
+    podCell.className = "mono";
+    const wrapper = document.createElement("span");
+    wrapper.className = "pod-cell";
+    const swatch = document.createElement("i");
+    swatch.className = "pod-swatch";
+    swatch.style.background = color(item.pod);
+    const name = document.createElement("span");
+    name.textContent = item.pod;
+    wrapper.append(swatch, name);
+    podCell.append(wrapper);
+    const latency = document.createElement("td");
+    latency.textContent = `${item.latency} ms`;
+    const time = document.createElement("td");
+    time.textContent = item.time;
+    row.append(podCell, latency, time);
+    root.append(row);
+  }
+}
+function showInfo(data) {
+  $("pod").textContent = data.pod_name || "Unknown pod";
+  $("podAvatar").textContent = (data.pod_name || "--").slice(-2).toUpperCase();
+  $("podSub").textContent = data.in_kubernetes ? "Serving from a Kubernetes pod" : "Running locally or in a container";
+  $("node").textContent = data.node_name || "n/a";
+  $("namespace").textContent = data.namespace || "n/a";
+  $("podIp").textContent = data.pod_ip || "n/a";
+  $("python").textContent = data.python || "n/a";
+  $("served").textContent = Number.isFinite(data.requests_served) ? data.requests_served.toLocaleString() : "n/a";
+  $("inKubernetes").textContent = data.in_kubernetes ? "Yes" : "No";
+  $("uptime").textContent = formatUptime(data.uptime_seconds);
+  $("version").textContent = `v${data.app_version || "unknown"}`;
+  $("environment").textContent = data.environment || "unknown environment";
+  $("lastSeen").textContent = data.server_time_utc ? `${data.server_time_utc} UTC` : "just now";
+}
+async function hit() {
+  const started = performance.now();
+  const response = await fetch("/api/info", { cache: "no-store" });
+  if (!response.ok) throw new Error(`Pod info request failed (${response.status})`);
+  const data = await response.json();
+  const latency = Math.round(performance.now() - started);
+  const pod = data.pod_name || "unknown";
+  const item = { pod, latency, time: data.server_time_utc || new Date().toISOString().slice(11, 19) };
+  history.push(item);
+  counts.set(pod, (counts.get(pod) || 0) + 1);
+  requests.unshift(item);
+  requests.length = Math.min(requests.length, 8);
+  showInfo(data);
+  updateSummary();
+  updateDistribution();
+  updateLog();
+  setConnection(true);
+  return data;
+}
+async function loadStats() {
+  const response = await fetch("/api/stats", { cache: "no-store" });
+  if (!response.ok) throw new Error(`Stats request failed (${response.status})`);
+  const stats = await response.json();
+  if (stats.memory_used_mb != null && stats.memory_total_mb > 0) {
+    const percent = Math.min(100, Math.round(stats.memory_used_mb / stats.memory_total_mb * 100));
+    $("memoryText").textContent = `${stats.memory_used_mb} / ${stats.memory_total_mb} MB · ${percent}%`;
+    $("memoryBar").style.width = `${percent}%`;
+  } else {
+    $("memoryText").textContent = "Unavailable on this host";
+  }
+  if (stats.load_1m != null && stats.cpus > 0) {
+    const percent = Math.min(100, Math.round(stats.load_1m / stats.cpus * 100));
+    $("cpuText").textContent = `${stats.load_1m} load · ${stats.cpus} CPU`;
+    $("cpuBar").style.width = `${percent}%`;
+  } else {
+    $("cpuText").textContent = "Unavailable on this host";
+  }
+}
+async function refreshSignals() {
+  try {
+    await loadStats();
+    return null;
+  } catch (error) {
+    setNotice(error.message, true);
+    return error.message;
+  }
+}
+async function runBurst() {
+  const button = $("send");
+  button.disabled = true;
+  $("auto").disabled = true;
+  const amount = Number($("burstSize").value);
+  let completed = 0;
+  setNotice(`Sending ${amount} requests through the service…`);
+  try {
+    for (let i = 0; i < amount; i++) {
+      await hit();
+      completed++;
+    }
+    const statsError = await refreshSignals();
+    setNotice(`Burst complete · ${completed} responses observed across ${counts.size} pod${counts.size === 1 ? "" : "s"}.${statsError ? ` Stats unavailable: ${statsError}` : ""}`, Boolean(statsError));
+  } catch (error) {
+    setConnection(false);
+    setNotice(`Burst stopped after ${completed} responses: ${error.message}`, true);
+  } finally {
+    button.disabled = false;
+    $("auto").disabled = false;
+  }
+}
+function toggleLiveMode() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+    $("auto").textContent = "Start live mode";
+    $("auto").setAttribute("aria-pressed", "false");
+    setNotice("Live mode paused. Your session data is preserved.");
+    return;
+  }
+  $("auto").textContent = "Stop live mode";
+  $("auto").setAttribute("aria-pressed", "true");
+  setNotice("Live mode is on · polling every 3 seconds.");
+  timer = setInterval(async () => {
+    try {
+      await hit();
+      await refreshSignals();
+    } catch (error) {
+      setConnection(false);
+      setNotice(error.message, true);
+    }
+  }, 3000);
+}
+function clearSession() {
+  counts.clear();
+  history.length = 0;
+  requests.length = 0;
+  updateSummary();
+  updateDistribution();
+  updateLog();
+  setNotice("Session data cleared. New requests will start a fresh view.");
+}
+function exportCsv() {
+  if (!history.length) {
+    toast("Send some requests before exporting.");
+    return;
+  }
+  const rows = [["pod", "latency_ms", "response_time_utc"], ...history.map(item => [item.pod, item.latency, item.time || ""])];
+  const csv = rows.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `podpulse-session-${new Date().toISOString().replaceAll(":", "-")}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+  toast("Session data exported as CSV.");
+}
+$("send").addEventListener("click", runBurst);
+$("auto").addEventListener("click", toggleLiveMode);
+$("reset").addEventListener("click", clearSession);
+$("export").addEventListener("click", exportCsv);
+$("crash").addEventListener("click", async () => {
+  if (!confirm("Stop the container serving this request? Kubernetes should restart it. This only works inside Kubernetes.")) return;
+  try {
+    const response = await fetch("/api/crash", { method: "POST" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || `Recovery test failed (${response.status})`);
+    setConnection(false, "Pod restarting");
+    setNotice("Recovery signal sent. Watch kubectl get pods -w while Kubernetes replaces the pod.");
+    toast("Pod recovery test started.");
+  } catch (error) {
+    setNotice(error.message, true);
+    toast(error.message);
+  }
+});
+document.querySelectorAll("[data-copy]").forEach(button => button.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(button.dataset.copy);
+    toast("Command copied to clipboard.");
+  } catch (error) {
+    toast("Clipboard unavailable. Select and copy the command instead.");
+  }
+}));
+$("theme").addEventListener("click", () => {
+  const root = document.documentElement;
+  const light = root.dataset.theme !== "light";
+  root.dataset.theme = light ? "light" : "dark";
+  $("theme").setAttribute("aria-label", `Switch to ${light ? "dark" : "light"} theme`);
+  $("theme").title = `Switch to ${light ? "dark" : "light"} theme`;
+});
+setInterval(() => {
+  const elapsed = Math.floor((Date.now() - sessionStarted) / 1000);
+  $("uptime").textContent = formatUptime(elapsed);
+}, 1000);
+hit().then(refreshSignals).catch(error => {
+  setConnection(false);
+  setNotice(error.message, true);
+});
+</script>
+</body>
+</html>
