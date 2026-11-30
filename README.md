@@ -4,6 +4,26 @@
 
 It is designed as a small, explainable portfolio project: build a container, publish it to Amazon ECR Public, deploy replicas to Amazon EKS, and observe the service through its load balancer.
 
+## Screenshots
+
+The screenshots below show PodPulse running in Kubernetes, including the live pod response, traffic distribution, container health, traffic generator, and recent request history.
+
+### Dashboard overview
+
+![PodPulse dashboard showing the live cluster view and request summary](screenshots/01-dashboard-overview.png)
+
+### Replica traffic and pod health
+
+![PodPulse traffic distribution across three pods and container health metrics](screenshots/02-cluster-signals.png)
+
+### Traffic generator and recent activity
+
+![PodPulse traffic generator, kubectl commands, and recent requests](screenshots/03-traffic-generator.png)
+
+### Recent request history
+
+![PodPulse recent requests showing pod names, latency, and UTC response times](screenshots/04-recent-requests.png)
+
 ## What it demonstrates
 
 - **Container delivery:** Docker image build and ECR Public image publishing.
